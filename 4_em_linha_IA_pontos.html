@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4 em Linha</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #111, #333);
+    color: white;
+    text-align: center;
+}
+
+h1 {
+    margin: 15px 0;
+}
+
+#painel {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    font-size: 18px;
+}
+
+#tabuleiro {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    max-width: 420px;
+    margin: 20px auto;
+    background: #0051c7;
+    padding: 10px;
+    border-radius: 12px;
+}
+
+.celula {
+    aspect-ratio: 1/1;
+    background: #111;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.j1 {
+    background: radial-gradient(circle, #ff4d4d, #b30000);
+}
+
+.j2 {
+    background: radial-gradient(circle, #ffe066, #ccaa00);
+}
+
+button {
+    padding: 10px 18px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    margin: 5px;
+}
+
+#mensagem {
+    font-size: 18px;
+    margin-top: 10px;
+}
+
+@media (max-width: 500px) {
+    #tabuleiro {
+        max-width: 95%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎮 4 em Linha</h1>
+
+<div id="painel">
+    <div>Jogador 🔴: <span id="pJogador">0</span></div>
+    <div>Computador 🤖: <span id="pCPU">0</span></div>
+</div>
+
+<div id="mensagem">Vez do Jogador</div>
+
+<div id="tabuleiro"></div>
+
+<button onclick="reiniciar()">🔄 Nova Ronda</button>
+<button onclick="resetPontuacao()">🗑️ Reset Pontos</button>
+
+<script>
+const LINHAS = 6;
+const COLUNAS = 7;
+
+let tabuleiro = [];
+let jogador = 1;
+let jogoAtivo = true;
+
+let pontosJogador = 0;
+let pontosCPU = 0;
+
+const tabuleiroDiv = document.getElementById("tabuleiro");
+const mensagem = document.getElementById("mensagem");
+
+function criarTabuleiro() {
+    tabuleiro = [];
+    tabuleiroDiv.innerHTML = "";
+
+    for (let l = 0; l < LINHAS; l++) {
+        tabuleiro[l] = [];
+        for (let c = 0; c < COLUNAS; c++) {
+            tabuleiro[l][c] = 0;
+            const celula = document.createElement("div");
+            celula.className = "celula";
+            celula.onclick = () => jogar(c);
+            tabuleiroDiv.appendChild(celula);
+        }
+    }
+}
+
+function jogar(coluna) {
+    if (!jogoAtivo || jogador !== 1) return;
+
+    colocarPeca(coluna, 1);
+
+    if (jogoAtivo) {
+        jogador = 2;
+        mensagem.textContent = "Vez do Computador 🤖";
+        setTimeout(jogadaIA, 500);
+    }
+}
+
+function colocarPeca(coluna, p) {
+    for (let l = LINHAS - 1; l >= 0; l--) {
+        if (tabuleiro[l][coluna] === 0) {
+            tabuleiro[l][coluna] = p;
+            atualizarUI(l, coluna, p);
+
+            if (verificarVitoria(l, coluna, p)) {
+                jogoAtivo = false;
+                if (p === 1) {
+                    pontosJogador++;
+                    mensagem.textContent = "🎉 Jogador venceu!";
+                } else {
+                    pontosCPU++;
+                    mensagem.textContent = "🤖 Computador venceu!";
+                }
+                atualizarPontos();
+            }
+            return;
+        }
+    }
+}
+
+function jogadaIA() {
+    if (!jogoAtivo) return;
+
+    let coluna =
+        encontrarJogada(2) ??
+        encontrarJogada(1) ??
+        colunaAleatoria();
+
+    colocarPeca(coluna, 2);
+    jogador = 1;
+    mensagem.textContent = "Vez do Jogador";
+}
+
+function encontrarJogada(p) {
+    for (let c = 0; c < COLUNAS; c++) {
+        for (let l = LINHAS - 1; l >= 0; l--) {
+            if (tabuleiro[l][c] === 0) {
+                tabuleiro[l][c] = p;
+                let ganha = verificarVitoria(l, c, p);
+                tabuleiro[l][c] = 0;
+                if (ganha) return c;
+                break;
+            }
+        }
+    }
+    return null;
+}
+
+function colunaAleatoria() {
+    let livres = [];
+    for (let c = 0; c < COLUNAS; c++) {
+        if (tabuleiro[0][c] === 0) livres.push(c);
+    }
+    return livres[Math.floor(Math.random() * livres.length)];
+}
+
+function atualizarUI(l, c, p) {
+    const index = l * COLUNAS + c;
+    tabuleiroDiv.children[index].classList.add(p === 1 ? "j1" : "j2");
+}
+
+function verificarVitoria(l, c, p) {
+    return (
+        contar(l, c, 1, 0, p) + contar(l, c, -1, 0, p) >= 3 ||
+        contar(l, c, 0, 1, p) + contar(l, c, 0, -1, p) >= 3 ||
+        contar(l, c, 1, 1, p) + contar(l, c, -1, -1, p) >= 3 ||
+        contar(l, c, 1, -1, p) + contar(l, c, -1, 1, p) >= 3
+    );
+}
+
+function contar(l, c, dl, dc, p) {
+    let count = 0;
+    let nl = l + dl;
+    let nc = c + dc;
+
+    while (
+        nl >= 0 && nl < LINHAS &&
+        nc >= 0 && nc < COLUNAS &&
+        tabuleiro[nl][nc] === p
+    ) {
+        count++;
+        nl += dl;
+        nc += dc;
+    }
+    return count;
+}
+
+function atualizarPontos() {
+    document.getElementById("pJogador").textContent = pontosJogador;
+    document.getElementById("pCPU").textContent = pontosCPU;
+}
+
+function reiniciar() {
+    jogoAtivo = true;
+    jogador = 1;
+    mensagem.textContent = "Vez do Jogador";
+    criarTabuleiro();
+}
+
+function resetPontuacao() {
+    pontosJogador = 0;
+    pontosCPU = 0;
+    atualizarPontos();
+    reiniciar();
+}
+
+criarTabuleiro();
+</script>
+
+</body>
+</html>
